@@ -1,7 +1,7 @@
 <resources>
-    <!-- Window background only (shown before Compose draws). Same values as the light theme in Theme.kt. -->
+    <!-- Window background only (shown before Compose draws). The same value as "bg" of the light theme in theme/Color.kt (values/colors.xml). -->
     <style name="Theme.StockBot" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F6F4EF</item>
+        <item name="android:windowBackground">@color/sunset_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

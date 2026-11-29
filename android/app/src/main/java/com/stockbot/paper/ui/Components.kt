@@ -1,199 +1,175 @@
 package com.stockbot.paper.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import com.stockbot.paper.ui.components.lineBox
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.stockbot.paper.data.Envelope
 import com.stockbot.paper.data.Freshness
 import com.stockbot.paper.format.RupeeFormat
+import com.stockbot.paper.theme.StockBotSpace
 import com.stockbot.paper.theme.StockBotTheme
+import com.stockbot.paper.theme.StockBotType
+import com.stockbot.paper.theme.designText
+import com.stockbot.paper.ui.components.Banner
+import com.stockbot.paper.ui.components.EmptyState
+import com.stockbot.paper.ui.components.RaisedButton
+import com.stockbot.paper.ui.components.SkeletonBlocks
+import com.stockbot.paper.ui.components.StockIcon
+import com.stockbot.paper.ui.components.swoopIn
 
-/** A card. The only container the screens use. */
-@Composable
-fun PaperCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val t = StockBotTheme.tokens
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(t.cardCorner))
-            .background(t.card)
-            .padding(t.cardPadding),
-    ) { content() }
+/** The items of a screen, top to bottom. Each one swoops in after the one before it. */
+class ScreenItems {
+    internal class Entry(val id: String, val gap: Dp, val content: @Composable () -> Unit)
+
+    internal val entries = mutableListOf<Entry>()
+
+    /** [id] keeps the item's state when items appear above it; [gap] is the space above the item. */
+    fun item(id: String, gap: Dp = StockBotSpace.Gap, content: @Composable () -> Unit) {
+        entries.add(Entry(id, gap, content))
+    }
 }
 
-/** A thin horizontal bar, filled to [fraction] (0 to 1), with an optional tick at [tick]. */
+/** The offline line, exactly as the app has always worded it. */
+fun offlineText(generatedAt: String): String = "Can't reach your laptop. Showing data from ${RupeeFormat.dateTime(generatedAt)}."
+
+/** What every screen needs besides its data. */
+class ScreenControls(
+    val scroll: ScrollState,
+    val refreshing: Boolean,
+    val onRefresh: () -> Unit,
+    val onRetry: () -> Unit,
+    val onTitleLongPress: () -> Unit,
+)
+
+/**
+ * Renders a screen from its state: the skeleton while loading, a calm error with Retry, or the title and a scrolling column
+ * that can be pulled down to refresh. A copy kept on the phone, and data that is behind, each get a banner under the title.
+ * [content] lists the screen's items; [generation] replays the entrance when it changes (the revealed picks).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PaperBar(fraction: Float, fill: Color, modifier: Modifier = Modifier, tick: Float? = null) {
-    val t = StockBotTheme.tokens
-    val shape = RoundedCornerShape(t.barHeight)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(t.barHeight)
-            .clip(shape)
-            .background(t.hairline),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                .height(t.barHeight)
-                .clip(shape)
-                .background(fill),
-        )
-        if (tick != null) {
-            val before = tick.coerceIn(0.01f, 0.99f)
-            Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(before).height(t.barHeight))
-                Box(Modifier.width(2.dp).height(t.barHeight).background(t.text.copy(alpha = 0.7f)))
-                Box(Modifier.weight(1f - before).height(t.barHeight))
+fun <T : Envelope> ScreenHost(
+    state: ScreenState<T>,
+    title: String,
+    controls: ScreenControls,
+    headDate: (T) -> java.time.LocalDate = { it.dataAsOf },
+    generation: Any = Unit,
+    content: ScreenItems.(data: T, isEmpty: Boolean) -> Unit,
+) {
+    val data: T?
+    val offlineAt: String?
+    val empty: Boolean
+    when (state) {
+        is ScreenState.Content -> { data = state.data; offlineAt = state.offlineAt; empty = false }
+        is ScreenState.Empty -> { data = state.data; offlineAt = state.offlineAt; empty = true }
+        else -> { data = null; offlineAt = null; empty = false }
+    }
+    when {
+        state == ScreenState.Loading -> ScreenColumn(controls.scroll) { SkeletonBlocks() }
+        state is ScreenState.Error -> ScreenColumn(controls.scroll) {
+            ScreenTitle(title, null, controls.onTitleLongPress)
+            EmptyState(state.message, "", icon = StockIcon.ALERT)
+            RaisedButton("Retry", controls.onRetry)
+        }
+        data != null -> {
+            val pull = rememberPullToRefreshState()
+            val c = StockBotTheme.colors
+            val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            PullToRefreshBox(
+                isRefreshing = controls.refreshing,
+                onRefresh = controls.onRefresh,
+                state = pull,
+                modifier = Modifier.fillMaxSize(),
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = statusBar + 48.dp),
+                        isRefreshing = controls.refreshing,
+                        state = pull,
+                        containerColor = c.card,
+                        color = c.accent,
+                    )
+                },
+            ) {
+                val items = ScreenItems()
+                items.item("title", 0.dp) { ScreenTitle(title, headDate(data), controls.onTitleLongPress) }
+                if (offlineAt != null) items.item("offline") { Banner(offlineText(offlineAt), actionLabel = "Retry", onAction = controls.onRetry) }
+                Freshness.daysBehind(data)?.let { days -> items.item("behind") { Banner(DesignFormat.behind(days)) } }
+                items.content(data, empty)
+                ScreenColumn(controls.scroll) {
+                    key(generation) {
+                        items.entries.forEachIndexed { i, entry ->
+                            key(entry.id) {
+                                if (i > 0) Spacer(Modifier.height(entry.gap))
+                                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().swoopIn(i)) { entry.content() }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-/** A label above a value, used in rows of figures. */
+/** The scrolling column of a screen: clear of the top bar above and the dock below. */
 @Composable
-fun Stat(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Color.Unspecified) {
-    val type = StockBotTheme.type
-    Column(modifier) {
-        Text(label, style = type.label)
-        Text(value, style = type.number.let { if (valueColor == Color.Unspecified) it else it.copy(color = valueColor) })
-    }
-}
-
-/** The one-line note on a card whose figures may be off because of a corporate action. */
-@Composable
-fun CorporateActionNote() {
-    Text("Corporate action: figures may be off", style = StockBotTheme.type.label.copy(color = StockBotTheme.tokens.warning), modifier = Modifier.padding(top = 6.dp))
-}
-
-@Composable
-fun StaleLine(response: Envelope) {
-    val line = Freshness.line(response) ?: return
-    Text(line, style = StockBotTheme.type.label.copy(color = StockBotTheme.tokens.warning))
-}
-
-@Composable
-fun LoadingBlock() {
-    val t = StockBotTheme.tokens
-    Column(Modifier.fillMaxWidth().padding(t.screenPadding), verticalArrangement = Arrangement.spacedBy(t.gap)) {
-        Text("Loading", style = StockBotTheme.type.label)
-        repeat(3) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
-                    .clip(RoundedCornerShape(t.cardCorner))
-                    .background(t.card),
-            )
-        }
-    }
-}
-
-@Composable
-fun ErrorBlock(message: String, onRetry: () -> Unit) {
-    val t = StockBotTheme.tokens
+private fun ScreenColumn(scroll: ScrollState, content: @Composable () -> Unit) {
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
-        Modifier.fillMaxSize().padding(t.screenPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(message, style = StockBotTheme.type.body, textAlign = TextAlign.Center)
-        TextButton(onClick = onRetry) {
-            Text("Retry", style = StockBotTheme.type.bodyStrong.copy(color = t.accent))
-        }
-    }
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .padding(
+                start = StockBotSpace.Screen, end = StockBotSpace.Screen,
+                top = top + StockBotSpace.ScreenTop, bottom = bottom + StockBotSpace.ScreenBottom,
+            ),
+    ) { content() }
 }
 
-/** An invitation shown when there is nothing to list yet. */
+/** The date of the data over the screen's name. A long press on the name opens the debug menu (debug builds). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun EmptyBlock(title: String, body: String) {
-    val t = StockBotTheme.tokens
-    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = StockBotTheme.type.headline, textAlign = TextAlign.Center)
-        Text(body, style = StockBotTheme.type.body.copy(color = t.muted), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-    }
-}
-
-/**
- * Renders a screen from its state: loading, error with Retry, or a scrolling list that can be pulled down to refresh.
- * The list is built by [content], which receives the data and whether it is the empty case. When the data is the kept copy from the phone,
- * a calm line says so, with Retry.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun <T> StateHost(
-    state: ScreenState<T>,
-    onRetry: () -> Unit,
-    refreshing: Boolean = false,
-    onRefresh: (() -> Unit)? = null,
-    content: LazyListScope.(data: T, isEmpty: Boolean) -> Unit,
-) {
-    when (state) {
-        ScreenState.Loading -> LoadingBlock()
-        is ScreenState.Error -> ErrorBlock(state.message, onRetry)
-        is ScreenState.Empty -> Refreshable(refreshing, onRefresh) { ScreenList { offlineItem(state.offlineAt, onRetry); content(state.data, true) } }
-        is ScreenState.Content -> Refreshable(refreshing, onRefresh) { ScreenList { offlineItem(state.offlineAt, onRetry); content(state.data, false) } }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun Refreshable(refreshing: Boolean, onRefresh: (() -> Unit)?, body: @Composable () -> Unit) {
-    if (onRefresh == null) {
-        body()
-    } else {
-        PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) { body() }
-    }
-}
-
-private fun LazyListScope.offlineItem(offlineAt: String?, onRetry: () -> Unit) {
-    if (offlineAt != null) item { OfflineLine(offlineAt, onRetry) }
-}
-
-/** "Can't reach your laptop. Showing data from 24 Nov, 19:48." with Retry. */
-@Composable
-fun OfflineLine(generatedAt: String, onRetry: () -> Unit) {
-    val t = StockBotTheme.tokens
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+private fun ScreenTitle(title: String, date: java.time.LocalDate?, onLongPress: () -> Unit) {
+    val c = StockBotTheme.colors
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp).semantics(mergeDescendants = true) { heading() }) {
+        if (date != null) Text(DesignFormat.dayYear(date), color = c.muted, style = designText(12f, spacing = 0.04f))
         Text(
-            "Can't reach your laptop. Showing data from ${RupeeFormat.dateTime(generatedAt)}.",
-            style = StockBotTheme.type.label.copy(color = t.warning),
-            modifier = Modifier.weight(1f),
+            title,
+            Modifier.lineBox(36f, 1.1f).combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+                onLongClick = onLongPress,
+            ),
+            color = c.text,
+            style = StockBotType.PageTitle,
         )
-        TextButton(onClick = onRetry) { Text("Retry", style = StockBotTheme.type.bodyStrong.copy(color = t.accent)) }
     }
-}
-
-@Composable
-private fun ScreenList(build: LazyListScope.() -> Unit) {
-    val t = StockBotTheme.tokens
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = t.screenPadding, vertical = t.gap),
-        verticalArrangement = Arrangement.spacedBy(t.gap),
-        content = build,
-    )
 }
