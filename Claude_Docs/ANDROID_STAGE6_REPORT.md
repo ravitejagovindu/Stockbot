@@ -6,8 +6,8 @@ The whole UI of the Android app now follows the designer's "Sunset Gold" design 
 
 **Two things are not complete:**
 
-1. **The light screenshot set is only partly done (6 images).** Claude Code stopped the emulator and the capture run because the laptop was critically low on memory. I did not restart them. See "Screenshots".
-2. **The final APK has not been started on an emulator or a phone.** After the last emulator run I removed unused imports and fixed five new lint warnings (offset modifiers, two state types, one parameter order). The final build passes all tests and lint.
+1. **The light screenshot set is only partly done (7 images).** Claude Code stopped the emulator and the capture run twice because the laptop was critically low on memory: once during the build session, and again on 30 Nov after the owner asked for a restart. See "Screenshots".
+2. **The final APK has only been partly seen running, and only on the emulator.** On 30 Nov it was installed and started there in the light theme; Today (sealed, opened, scrolled), the slide, the blocked sheet and the ticket sheet looked right. Its other screens were not seen before the emulator was stopped, and the log was not checked.
 
 ## What was built
 
@@ -83,7 +83,7 @@ Filled by display-only arithmetic on existing fields (the server does not send t
 
 ## Remaining visible differences from the prototype
 
-Compared side by side against the prototype rendered in headless Chrome at the same 411dp width: the dark screens that the prototype draws, and the six light ones captured. On those, layout, colours, type and spacing match closely. Differences left:
+Compared side by side against the prototype rendered in headless Chrome at the same 411dp width: the dark screens that the prototype draws, and the seven light ones captured. On those, layout, colours, type and spacing match closely. Differences left:
 
 - The real status bar and the emulator's 3-button bar; the dock and sheets sit above it.
 - Text renders slightly differently, so a few lines wrap at another word (for example the blocked-list note).
@@ -101,13 +101,13 @@ Compared side by side against the prototype rendered in headless Chrome at the s
 - **Lint: 0 errors, 6 warnings**, the same six as stage 5.
 - APK: `F:\Projects\Ravi\StockBotData\android\stockbot-paper-debug.apk`. The old one was first copied to `stockbot-paper-debug-stage5.apk`; `-prev.apk` was not touched. Only the INTERNET permission is requested (plus AndroidX's own internal receiver permission).
 
-## Screenshots (`docs/android/screens/stage6/`, 40 images, sample data unless said)
+## Screenshots (`docs/android/screens/stage6/`, 41 images, sample data unless said)
 
 **Dark (34):** Today signal (sealed, opened, bottom), no signal, pending; the four sheets; Account (top, bottom, empty, deep drawdown, 1M scrub); Positions and empty; Trades, Losses, empty; Job done, running, retrying, no file, alert, service off; Connection and tested; offline Today and Account; stale; error; splash; skeleton; debug menu.
 
-**Light (6):** Today signal (sealed, opened, bottom), blocked sheet, splash, skeleton.
+**Light (7):** Today signal (sealed, opened, bottom), blocked sheet and ticket sheet (these five from the final APK); splash and skeleton (from an earlier build).
 
-**Missing in light:** ticket, position and trade sheets; no signal and pending; Account, Positions and Trades in all states; all Job states; Connection; offline, stale, error. The light theme was therefore **not compared** on those screens. The token values are tested, but layout or contrast faults there would not have been seen.
+**Missing in light:** position and trade sheets; no signal and pending; Account, Positions and Trades in all states; all Job states; Connection; offline, stale, error. The light theme was therefore **not compared** on those screens. The token values are tested, but layout or contrast faults there would not have been seen.
 
 Notes on the dark images:
 
@@ -123,13 +123,13 @@ Checked on the emulator besides the images: slide to reveal, deck swipe, short d
 - **Motion was judged mostly from still images** on a slow software-rendered emulator. Smoothness, the throw, sparks and transitions should be looked at on the phone.
 - **Battery and speed:** foil, shimmer and pulses redraw continuously while visible. Not measured.
 - **TalkBack was not run.** I checked the accessibility tree's labels and sizes. The top bar's two buttons are drawn 4dp apart at 40dp, so their 48dp touch areas overlap slightly (Refresh reports 44 x 48).
-- **Emulator settings left behind** (it was stopped before I could restore them): `adb shell wm size reset`, `adb shell settings delete global hide_error_dialogs`, `adb shell svc bluetooth enable`. The app on it holds no token (its data was cleared after the connection test).
+- **Emulator settings left behind** (it was stopped before they could be restored). With the emulator running: `adb -s emulator-5554 shell wm size reset`, `adb -s emulator-5554 shell settings delete global hide_error_dialogs`, `adb -s emulator-5554 shell svc bluetooth enable`. **Keep `-s emulator-5554`:** the owner's phone has been attached over wireless adb, and a plain `adb shell` could change the phone instead. The app on the emulator holds no token (its data was cleared after the connection test and again on 30 Nov).
 
 ## Scope check
 
 `git diff --name-only origin/master...HEAD` lists **nothing** under `bff\`, `tests\`, `docs\android\contract\`, `data\`, `net\`, `format\`, nor `PaperViewModel.kt`, `ScreenState.kt`, `ThemeMode.kt`, `MainActivity.kt`, the manifest or any Gradle file. Not run: `daily_job.py`, `paper_run.py`, `scheduler_service.py`, any backtest, the BFF scripts. The token file was not read.
 
-`git diff --stat origin/master...HEAD` (taken before this report was committed; the report is the only file added after it):
+`git diff --stat origin/master...HEAD` (taken before this report was committed; added after it: this report and `sheet-ticket-light.png`):
 
 ```
  android/app/src/main/assets/font_licences/OFL-Figtree.txt                   |  93 +++++++
