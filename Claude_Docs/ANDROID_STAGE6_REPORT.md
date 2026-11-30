@@ -4,10 +4,7 @@
 
 The whole UI of the Android app now follows the designer's "Sunset Gold" design (prototype skin 3b, dark and light). The app's logic, data layer, network layer, view model, contract and BFF are unchanged. The work is on branch `android-redesign` (pushed, not merged), made in a temporary worktree from `origin/master` (650bbba); the main folder stayed on `master`.
 
-**Two things are not complete:**
-
-1. **The light screenshot set is only partly done (7 images).** Claude Code stopped the emulator and the capture run twice because the laptop was critically low on memory: once during the build session, and again on 30 Nov after the owner asked for a restart. See "Screenshots".
-2. **The final APK has only been partly seen running, and only on the emulator.** On 30 Nov it was installed and started there in the light theme; Today (sealed, opened, scrolled), the slide, the blocked sheet and the ticket sheet looked right. Its other screens were not seen before the emulator was stopped, and the log was not checked.
+The screenshot set is complete in both themes (34 each). Claude Code twice stopped the emulator because the laptop was critically low on memory; the set was finished on 30 Nov in a third run. In that run the final APK showed every light screen on the emulator, and the crash log held nothing from the app. **It has not been run on a phone.**
 
 ## What was built
 
@@ -83,7 +80,10 @@ Filled by display-only arithmetic on existing fields (the server does not send t
 
 ## Remaining visible differences from the prototype
 
-Compared side by side against the prototype rendered in headless Chrome at the same 411dp width: the dark screens that the prototype draws, and the seven light ones captured. On those, layout, colours, type and spacing match closely. Differences left:
+Compared side by side against the prototype rendered in headless Chrome at the same 411dp width: the screens that the prototype draws, in dark and light. On those, layout, colours, type and spacing match closely. Screens it does not draw were checked by eye. Differences left:
+
+- Sample data differs from the prototype's (dates, symbols, figures). The empty Account sample has a flat curve, so the app draws it (decision 4) where the prototype shows none.
+- Connection page: the token field keeps its focus ring after a test.
 
 - The real status bar and the emulator's 3-button bar; the dock and sheets sit above it.
 - Text renders slightly differently, so a few lines wrap at another word (for example the blocked-list note).
@@ -101,18 +101,13 @@ Compared side by side against the prototype rendered in headless Chrome at the s
 - **Lint: 0 errors, 6 warnings**, the same six as stage 5.
 - APK: `F:\Projects\Ravi\StockBotData\android\stockbot-paper-debug.apk`. The old one was first copied to `stockbot-paper-debug-stage5.apk`; `-prev.apk` was not touched. Only the INTERNET permission is requested (plus AndroidX's own internal receiver permission).
 
-## Screenshots (`docs/android/screens/stage6/`, 41 images, sample data unless said)
+## Screenshots (`docs/android/screens/stage6/`, 68 images, sample data unless said)
 
-**Dark (34):** Today signal (sealed, opened, bottom), no signal, pending; the four sheets; Account (top, bottom, empty, deep drawdown, 1M scrub); Positions and empty; Trades, Losses, empty; Job done, running, retrying, no file, alert, service off; Connection and tested; offline Today and Account; stale; error; splash; skeleton; debug menu.
+**Each theme (34):** Today signal (sealed, opened, bottom), no signal, pending; the four sheets; Account (top, bottom, empty, deep drawdown, 1M scrub); Positions and empty; Trades, Losses, empty; Job done, running, retrying, no file, alert, service off; Connection and tested; offline Today and Account; stale; error; splash; skeleton; debug menu.
 
-**Light (7):** Today signal (sealed, opened, bottom), blocked sheet and ticket sheet (these five from the final APK); splash and skeleton (from an earlier build).
+Notes:
 
-**Missing in light:** position and trade sheets; no signal and pending; Account, Positions and Trades in all states; all Job states; Connection; offline, stale, error. The light theme was therefore **not compared** on those screens. The token values are tested, but layout or contrast faults there would not have been seen.
-
-Notes on the dark images:
-
-- They come from builds made during the work. `sheet-ticket-dark` predates a 2dp spacing fix in the timeline; `connection-dark` predates a fix that makes the first card 12dp taller when idle.
-- No dark image shows a trade sheet with the corporate-action box (the position sheet shows the box).
+- **From the final APK:** all light images except splash and skeleton, and `sheet-ticket-dark`, `sheet-trade-dark` (now with the corporate-action box) and `connection-dark`. The rest come from builds made during the work.
 - `connection-tested` and the offline images used a small local server serving the contract examples. The emulator's traffic for the laptop's address was blocked and redirected to it, with a made-up token, so the real BFF was not contacted.
 
 Checked on the emulator besides the images: slide to reveal, deck swipe, short drag springing back, both deck buttons, trade filters, chart scrub and 1M, sheet closed by its handle and by Back, pull-to-refresh, tab changes, the debug menu, and reduced motion (two captures a second apart were identical). No crash was logged.
@@ -123,92 +118,122 @@ Checked on the emulator besides the images: slide to reveal, deck swipe, short d
 - **Motion was judged mostly from still images** on a slow software-rendered emulator. Smoothness, the throw, sparks and transitions should be looked at on the phone.
 - **Battery and speed:** foil, shimmer and pulses redraw continuously while visible. Not measured.
 - **TalkBack was not run.** I checked the accessibility tree's labels and sizes. The top bar's two buttons are drawn 4dp apart at 40dp, so their 48dp touch areas overlap slightly (Refresh reports 44 x 48).
-- **Emulator settings left behind** (it was stopped before they could be restored). With the emulator running: `adb -s emulator-5554 shell wm size reset`, `adb -s emulator-5554 shell settings delete global hide_error_dialogs`, `adb -s emulator-5554 shell svc bluetooth enable`. **Keep `-s emulator-5554`:** the owner's phone has been attached over wireless adb, and a plain `adb shell` could change the phone instead. The app on the emulator holds no token (its data was cleared after the connection test and again on 30 Nov).
+- **Slow offline fallback seen once:** on a cold start with the stand-in server switched off, Today still showed the loading skeleton after about ten seconds; the saved copy was there when the tab was reopened later. Networking and view model are unchanged by this stage.
+- **Emulator afterwards:** screen size and error-dialog setting restored, the test redirect removed, app data cleared, emulator shut down. Bluetooth, switched off during the work, was told to turn on but still read as off at shutdown (`adb -s emulator-5554 shell svc bluetooth enable`).
 
 ## Scope check
 
 `git diff --name-only origin/master...HEAD` lists **nothing** under `bff\`, `tests\`, `docs\android\contract\`, `data\`, `net\`, `format\`, nor `PaperViewModel.kt`, `ScreenState.kt`, `ThemeMode.kt`, `MainActivity.kt`, the manifest or any Gradle file. Not run: `daily_job.py`, `paper_run.py`, `scheduler_service.py`, any backtest, the BFF scripts. The token file was not read.
 
-`git diff --stat origin/master...HEAD` (taken before this report was committed; added after it: this report and `sheet-ticket-light.png`):
+`git diff --stat origin/master...HEAD` (taken with all screenshots committed; the report's own line counts moved when this text was saved):
 
 ```
- android/app/src/main/assets/font_licences/OFL-Figtree.txt                   |  93 +++++++
- android/app/src/main/assets/font_licences/OFL-Unbounded.txt                 |  93 +++++++
- android/app/src/main/java/com/stockbot/paper/theme/Color.kt                 | 151 +++++++++++
- android/app/src/main/java/com/stockbot/paper/theme/Motion.kt                |  51 ++++
- android/app/src/main/java/com/stockbot/paper/theme/Shape.kt                 |  38 +++
- android/app/src/main/java/com/stockbot/paper/theme/Theme.kt                 | 159 ++++-------
- android/app/src/main/java/com/stockbot/paper/theme/Type.kt                  |  71 +++++
- android/app/src/main/java/com/stockbot/paper/ui/AccountScreen.kt            | 300 +++++++++++++-------
- android/app/src/main/java/com/stockbot/paper/ui/AppRoot.kt                  | 399 ++++++++++++++++-----------
- android/app/src/main/java/com/stockbot/paper/ui/Components.kt               | 286 +++++++++-----------
- android/app/src/main/java/com/stockbot/paper/ui/ConnectionScreen.kt         | 300 +++++++++++++++-----
- android/app/src/main/java/com/stockbot/paper/ui/DesignFormat.kt             | 102 +++++++
- android/app/src/main/java/com/stockbot/paper/ui/DetailSheets.kt             | 317 ++++++++++++++++++++++
- android/app/src/main/java/com/stockbot/paper/ui/JobScreen.kt                | 261 +++++++++---------
- android/app/src/main/java/com/stockbot/paper/ui/PositionsScreen.kt          | 167 +++++++++---
- android/app/src/main/java/com/stockbot/paper/ui/TodayScreen.kt              | 260 +++++++++++++++---
- android/app/src/main/java/com/stockbot/paper/ui/TradesScreen.kt             | 161 ++++++++---
- android/app/src/main/java/com/stockbot/paper/ui/components/Animations.kt    | 154 +++++++++++
- android/app/src/main/java/com/stockbot/paper/ui/components/Basics.kt        | 526 ++++++++++++++++++++++++++++++++++++
- android/app/src/main/java/com/stockbot/paper/ui/components/Chrome.kt        | 335 +++++++++++++++++++++++
- android/app/src/main/java/com/stockbot/paper/ui/components/Deck.kt          | 300 ++++++++++++++++++++
- android/app/src/main/java/com/stockbot/paper/ui/components/Draw.kt          | 135 +++++++++
- android/app/src/main/java/com/stockbot/paper/ui/components/EquityChart.kt   | 182 +++++++++++++
- android/app/src/main/java/com/stockbot/paper/ui/components/Icons.kt         |  58 ++++
- android/app/src/main/java/com/stockbot/paper/ui/components/Layers.kt        | 208 ++++++++++++++
- android/app/src/main/java/com/stockbot/paper/ui/components/SlideToReveal.kt | 194 +++++++++++++
- android/app/src/main/java/com/stockbot/paper/ui/components/Visuals.kt       | 339 +++++++++++++++++++++++
+ Claude_Docs/ANDROID_STAGE6_REPORT.md                                        | 214 +++++++++++++++++++++++++++++++++++++++
+ android/app/src/main/assets/font_licences/OFL-Figtree.txt                   |  93 +++++++++++++++++
+ android/app/src/main/assets/font_licences/OFL-Unbounded.txt                 |  93 +++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/theme/Color.kt                 | 151 ++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/theme/Motion.kt                |  51 ++++++++++
+ android/app/src/main/java/com/stockbot/paper/theme/Shape.kt                 |  38 +++++++
+ android/app/src/main/java/com/stockbot/paper/theme/Theme.kt                 | 159 ++++++++++-------------------
+ android/app/src/main/java/com/stockbot/paper/theme/Type.kt                  |  71 +++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/AccountScreen.kt            | 300 +++++++++++++++++++++++++++++++++++++------------------
+ android/app/src/main/java/com/stockbot/paper/ui/AppRoot.kt                  | 399 +++++++++++++++++++++++++++++++++++++++++++------------------------------
+ android/app/src/main/java/com/stockbot/paper/ui/Components.kt               | 286 ++++++++++++++++++++++++----------------------------
+ android/app/src/main/java/com/stockbot/paper/ui/ConnectionScreen.kt         | 300 +++++++++++++++++++++++++++++++++++++++++++------------
+ android/app/src/main/java/com/stockbot/paper/ui/DesignFormat.kt             | 102 +++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/DetailSheets.kt             | 317 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/JobScreen.kt                | 261 ++++++++++++++++++++++++------------------------
+ android/app/src/main/java/com/stockbot/paper/ui/PositionsScreen.kt          | 167 ++++++++++++++++++++++++-------
+ android/app/src/main/java/com/stockbot/paper/ui/TodayScreen.kt              | 260 +++++++++++++++++++++++++++++++++++++++--------
+ android/app/src/main/java/com/stockbot/paper/ui/TradesScreen.kt             | 161 +++++++++++++++++++++++-------
+ android/app/src/main/java/com/stockbot/paper/ui/components/Animations.kt    | 154 ++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/Basics.kt        | 526 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/Chrome.kt        | 335 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/Deck.kt          | 300 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/Draw.kt          | 135 +++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/EquityChart.kt   | 182 +++++++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/Icons.kt         |  58 +++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/Layers.kt        | 208 ++++++++++++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/SlideToReveal.kt | 194 ++++++++++++++++++++++++++++++++++++
+ android/app/src/main/java/com/stockbot/paper/ui/components/Visuals.kt       | 339 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  android/app/src/main/res/font/figtree.ttf                                   | Bin 0 -> 62712 bytes
  android/app/src/main/res/font/unbounded.ttf                                 | Bin 0 -> 778272 bytes
- android/app/src/main/res/values-night-v31/themes.xml                        |   9 +
+ android/app/src/main/res/values-night-v31/themes.xml                        |   9 ++
  android/app/src/main/res/values-night/colors.xml                            |   3 +
  android/app/src/main/res/values-night/themes.xml                            |   4 +-
- android/app/src/main/res/values-v31/themes.xml                              |  10 +
+ android/app/src/main/res/values-v31/themes.xml                              |  10 ++
  android/app/src/main/res/values/colors.xml                                  |   3 +
  android/app/src/main/res/values/themes.xml                                  |   4 +-
- android/app/src/test/java/com/stockbot/paper/DesignFormatTest.kt            |  89 ++++++
- android/app/src/test/java/com/stockbot/paper/SunsetMotionTest.kt            |  59 ++++
- android/app/src/test/java/com/stockbot/paper/SunsetThemeTest.kt             |  75 +++++
+ android/app/src/test/java/com/stockbot/paper/DesignFormatTest.kt            |  89 +++++++++++++++++
+ android/app/src/test/java/com/stockbot/paper/SunsetMotionTest.kt            |  59 +++++++++++
+ android/app/src/test/java/com/stockbot/paper/SunsetThemeTest.kt             |  75 ++++++++++++++
  docs/android/screens/stage6/account-1m-scrub-dark.png                       | Bin 0 -> 277641 bytes
+ docs/android/screens/stage6/account-1m-scrub-light.png                      | Bin 0 -> 283297 bytes
  docs/android/screens/stage6/account-bottom-dark.png                         | Bin 0 -> 191226 bytes
+ docs/android/screens/stage6/account-bottom-light.png                        | Bin 0 -> 194869 bytes
  docs/android/screens/stage6/account-dark.png                                | Bin 0 -> 287753 bytes
  docs/android/screens/stage6/account-deep-drawdown-dark.png                  | Bin 0 -> 189362 bytes
+ docs/android/screens/stage6/account-deep-drawdown-light.png                 | Bin 0 -> 205052 bytes
  docs/android/screens/stage6/account-empty-dark.png                          | Bin 0 -> 272225 bytes
- docs/android/screens/stage6/connection-dark.png                             | Bin 0 -> 99855 bytes
+ docs/android/screens/stage6/account-empty-light.png                         | Bin 0 -> 275575 bytes
+ docs/android/screens/stage6/account-light.png                               | Bin 0 -> 291531 bytes
+ docs/android/screens/stage6/connection-dark.png                             | Bin 0 -> 100574 bytes
+ docs/android/screens/stage6/connection-light.png                            | Bin 0 -> 103497 bytes
  docs/android/screens/stage6/connection-tested-dark.png                      | Bin 0 -> 127748 bytes
+ docs/android/screens/stage6/connection-tested-light.png                     | Bin 0 -> 132968 bytes
  docs/android/screens/stage6/debug-menu-dark.png                             | Bin 0 -> 143215 bytes
+ docs/android/screens/stage6/debug-menu-light.png                            | Bin 0 -> 149663 bytes
  docs/android/screens/stage6/error-dark.png                                  | Bin 0 -> 122558 bytes
+ docs/android/screens/stage6/error-light.png                                 | Bin 0 -> 122127 bytes
  docs/android/screens/stage6/job-alert-dark.png                              | Bin 0 -> 267055 bytes
+ docs/android/screens/stage6/job-alert-light.png                             | Bin 0 -> 270717 bytes
  docs/android/screens/stage6/job-done-dark.png                               | Bin 0 -> 243840 bytes
+ docs/android/screens/stage6/job-done-light.png                              | Bin 0 -> 248669 bytes
  docs/android/screens/stage6/job-no-file-dark.png                            | Bin 0 -> 278273 bytes
+ docs/android/screens/stage6/job-no-file-light.png                           | Bin 0 -> 282193 bytes
  docs/android/screens/stage6/job-retrying-dark.png                           | Bin 0 -> 276603 bytes
+ docs/android/screens/stage6/job-retrying-light.png                          | Bin 0 -> 279938 bytes
  docs/android/screens/stage6/job-running-dark.png                            | Bin 0 -> 241458 bytes
+ docs/android/screens/stage6/job-running-light.png                           | Bin 0 -> 247412 bytes
  docs/android/screens/stage6/job-service-off-dark.png                        | Bin 0 -> 236549 bytes
+ docs/android/screens/stage6/job-service-off-light.png                       | Bin 0 -> 242503 bytes
  docs/android/screens/stage6/offline-account-dark.png                        | Bin 0 -> 273474 bytes
+ docs/android/screens/stage6/offline-account-light.png                       | Bin 0 -> 279913 bytes
  docs/android/screens/stage6/offline-today-dark.png                          | Bin 0 -> 243152 bytes
+ docs/android/screens/stage6/offline-today-light.png                         | Bin 0 -> 247467 bytes
  docs/android/screens/stage6/positions-dark.png                              | Bin 0 -> 236905 bytes
  docs/android/screens/stage6/positions-empty-dark.png                        | Bin 0 -> 226423 bytes
+ docs/android/screens/stage6/positions-empty-light.png                       | Bin 0 -> 225922 bytes
+ docs/android/screens/stage6/positions-light.png                             | Bin 0 -> 243187 bytes
  docs/android/screens/stage6/sheet-blocked-dark.png                          | Bin 0 -> 164895 bytes
- docs/android/screens/stage6/sheet-blocked-light.png                         | Bin 0 -> 204187 bytes
+ docs/android/screens/stage6/sheet-blocked-light.png                         | Bin 0 -> 204546 bytes
  docs/android/screens/stage6/sheet-position-dark.png                         | Bin 0 -> 155979 bytes
- docs/android/screens/stage6/sheet-ticket-dark.png                           | Bin 0 -> 145787 bytes
- docs/android/screens/stage6/sheet-trade-dark.png                            | Bin 0 -> 158946 bytes
+ docs/android/screens/stage6/sheet-position-light.png                        | Bin 0 -> 176279 bytes
+ docs/android/screens/stage6/sheet-ticket-dark.png                           | Bin 0 -> 145568 bytes
+ docs/android/screens/stage6/sheet-ticket-light.png                          | Bin 0 -> 154555 bytes
+ docs/android/screens/stage6/sheet-trade-dark.png                            | Bin 0 -> 171680 bytes
+ docs/android/screens/stage6/sheet-trade-light.png                           | Bin 0 -> 205230 bytes
  docs/android/screens/stage6/skeleton-dark.png                               | Bin 0 -> 80419 bytes
  docs/android/screens/stage6/skeleton-light.png                              | Bin 0 -> 79946 bytes
  docs/android/screens/stage6/splash-dark.png                                 | Bin 0 -> 40667 bytes
  docs/android/screens/stage6/splash-light.png                                | Bin 0 -> 34452 bytes
  docs/android/screens/stage6/stale-positions-dark.png                        | Bin 0 -> 245725 bytes
+ docs/android/screens/stage6/stale-positions-light.png                       | Bin 0 -> 248411 bytes
  docs/android/screens/stage6/today-no-signal-dark.png                        | Bin 0 -> 229226 bytes
+ docs/android/screens/stage6/today-no-signal-light.png                       | Bin 0 -> 230237 bytes
  docs/android/screens/stage6/today-pending-dark.png                          | Bin 0 -> 231980 bytes
+ docs/android/screens/stage6/today-pending-light.png                         | Bin 0 -> 236105 bytes
  docs/android/screens/stage6/today-signal-bottom-dark.png                    | Bin 0 -> 209128 bytes
- docs/android/screens/stage6/today-signal-bottom-light.png                   | Bin 0 -> 221893 bytes
+ docs/android/screens/stage6/today-signal-bottom-light.png                   | Bin 0 -> 221947 bytes
  docs/android/screens/stage6/today-signal-dark.png                           | Bin 0 -> 253196 bytes
- docs/android/screens/stage6/today-signal-light.png                          | Bin 0 -> 261858 bytes
+ docs/android/screens/stage6/today-signal-light.png                          | Bin 0 -> 261910 bytes
  docs/android/screens/stage6/today-signal-sealed-dark.png                    | Bin 0 -> 234978 bytes
- docs/android/screens/stage6/today-signal-sealed-light.png                   | Bin 0 -> 236323 bytes
+ docs/android/screens/stage6/today-signal-sealed-light.png                   | Bin 0 -> 235914 bytes
  docs/android/screens/stage6/trades-dark.png                                 | Bin 0 -> 249170 bytes
  docs/android/screens/stage6/trades-empty-dark.png                           | Bin 0 -> 127553 bytes
+ docs/android/screens/stage6/trades-empty-light.png                          | Bin 0 -> 126062 bytes
+ docs/android/screens/stage6/trades-light.png                                | Bin 0 -> 257103 bytes
  docs/android/screens/stage6/trades-losses-dark.png                          | Bin 0 -> 249529 bytes
- 78 files changed, 5070 insertions(+), 826 deletions(-)
+ docs/android/screens/stage6/trades-losses-light.png                         | Bin 0 -> 257494 bytes
+ 107 files changed, 5284 insertions(+), 826 deletions(-)
 ```
