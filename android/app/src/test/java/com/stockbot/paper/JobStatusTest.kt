@@ -8,7 +8,8 @@ import com.stockbot.paper.data.JobStatus
 import com.stockbot.paper.data.MockPaperRepository
 import com.stockbot.paper.data.Scenario
 import com.stockbot.paper.format.JobFormat
-import com.stockbot.paper.theme.Palette
+import com.stockbot.paper.theme.SunsetDark
+import com.stockbot.paper.theme.SunsetLight
 import com.stockbot.paper.ui.ScreenLoader
 import com.stockbot.paper.ui.ScreenState
 import com.stockbot.paper.ui.stateColor
@@ -106,10 +107,10 @@ class JobStatusTest {
     }
 
     @Test fun colourMappingUsesTheThemeAndSeparatesTheCriticalStates() {
-        for (t in listOf(Palette.Light, Palette.Dark)) {
+        for (t in listOf(SunsetLight, SunsetDark)) {
             assertEquals(t.gain, stateColor(JobState.DONE, t))
             assertEquals(t.accent, stateColor(JobState.RUNNING, t))
-            assertEquals(t.warning, stateColor(JobState.RETRYING, t))
+            assertEquals(t.warn, stateColor(JobState.RETRYING, t))
             assertEquals(t.loss, stateColor(JobState.ALERT, t))
             assertEquals(t.muted, stateColor(JobState.NO_FILE, t))
             assertEquals(t.muted, stateColor(JobState.WAITING, t))
