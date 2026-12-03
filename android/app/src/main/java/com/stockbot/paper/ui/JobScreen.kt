@@ -1,6 +1,11 @@
 package com.stockbot.paper.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,25 +18,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stockbot.paper.data.JobDay
@@ -39,172 +41,145 @@ import com.stockbot.paper.data.JobState
 import com.stockbot.paper.data.JobStatus
 import com.stockbot.paper.format.JobFormat
 import com.stockbot.paper.format.RupeeFormat
+import com.stockbot.paper.theme.LocalReducedMotion
+import com.stockbot.paper.theme.StockBotColors
+import com.stockbot.paper.theme.StockBotMotion
 import com.stockbot.paper.theme.StockBotTheme
-import com.stockbot.paper.theme.ThemeTokens
-import kotlin.math.cos
-import kotlin.math.sin
+import com.stockbot.paper.theme.StockBotType
+import com.stockbot.paper.ui.components.Chip
+import com.stockbot.paper.ui.components.FoilText
+import com.stockbot.paper.ui.components.HeroCard
+import com.stockbot.paper.ui.components.HeroLabel
+import com.stockbot.paper.ui.components.HeroStat
+import com.stockbot.paper.ui.components.HeroStats
+import com.stockbot.paper.ui.components.HeroText
+import com.stockbot.paper.ui.components.Ico
+import com.stockbot.paper.ui.components.Icon
+import com.stockbot.paper.ui.components.SbCard
+import com.stockbot.paper.ui.components.enter
+import com.stockbot.paper.ui.components.mix
 
 /** How many chips the strip shows: the last ten days. */
 const val HISTORY_SLOTS = 10
 
 /** The colour of a state. It is never the only signal: the word and the icon always come with it. */
-fun stateColor(state: JobState, t: ThemeTokens): Color = when (state) {
-    JobState.DONE -> t.gain
-    JobState.RUNNING -> t.accent
-    JobState.RETRYING -> t.warning
-    JobState.ALERT -> t.loss
-    JobState.NO_FILE, JobState.WAITING, JobState.WEEKEND -> t.muted
+fun stateColor(state: JobState, c: StockBotColors): Color = when (state) {
+    JobState.DONE -> c.gain
+    JobState.RUNNING -> c.accent
+    JobState.RETRYING -> c.warn
+    JobState.ALERT -> c.loss
+    JobState.NO_FILE, JobState.WAITING, JobState.WEEKEND -> c.muted
+}
+
+/** The design's icon for each state: check, pulse, clock, triangle, and the pause ring for the three quiet states. */
+fun stateIcon(state: JobState): Ico = when (state) {
+    JobState.DONE -> Ico.CHECK
+    JobState.RUNNING -> Ico.PULSE
+    JobState.RETRYING -> Ico.CLOCK
+    JobState.ALERT -> Ico.ALERT
+    JobState.NO_FILE, JobState.WAITING, JobState.WEEKEND -> Ico.WAIT
 }
 
 /** The Job screen: one question, "did tonight's job run?". Read-only: there is no button that changes anything. */
 @Composable
-fun JobScreen(state: ScreenState<JobStatus>, onRetry: () -> Unit, refreshing: Boolean = false, onRefresh: (() -> Unit)? = null) {
-    StateHost(state, onRetry, refreshing, onRefresh) { data, _ ->
-        item { StatusCard(data) }
-        item { HistoryCard(data.history) }
-        item { AttemptsCard(data) }
-    }
-}
-
-@Composable
-private fun StatusCard(s: JobStatus) {
-    val t = StockBotTheme.tokens
-    val type = StockBotTheme.type
-    val color = stateColor(s.today.state, t)
-    PaperCard {
-        Row(
-            Modifier
-                .clip(RoundedCornerShape(t.cardCorner))
-                .background(color.copy(alpha = 0.14f))
-                .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(t.cardCorner))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-                .semantics { contentDescription = JobFormat.description(s.today.state) },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            StateIcon(s.today.state, color, 28.dp)
-            Text(JobFormat.word(s.today.state), style = type.headline.copy(color = color))
+fun JobScreen(
+    state: ScreenState<JobStatus>,
+    env: ScreenEnv,
+    onRetry: () -> Unit,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
+) {
+    ScreenHost(state, "Job", env, onRetry, refreshing, onRefresh) { s, _, stagger ->
+        val c = StockBotTheme.colors
+        val jc = stateColor(s.today.state, c)
+        HeroCard(Modifier.enter(stagger)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                StateDisc(s.today.state, jc)
+                Column {
+                    HeroLabel("Tonight's job")
+                    FoilText(JobFormat.word(s.today.state), StockBotType.Hero.copy(fontSize = 34.sp), Modifier.padding(top = 10.dp))
+                }
+            }
+            HeroText(s.today.message, Modifier.padding(top = 14.dp))
+            HeroStats {
+                HeroStat("Next attempt", JobFormat.nextAttempt(s.nextAttemptAt, s.service.running))
+                HeroStat("Data as of", s.data.latestSealedDate?.let { RupeeFormat.date(it) } ?: "Not known")
+            }
         }
-        Text(s.today.message, style = type.body, modifier = Modifier.padding(top = 10.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("Service", JobFormat.serviceLine(s.service))
-            Stat("Next attempt", JobFormat.nextAttempt(s.nextAttemptAt, s.service.running))
+        SbCard(Modifier.enter(stagger)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Last 10 days", style = StockBotType.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.muted)
+                Chip("Expected ${RupeeFormat.date(s.data.expectedAsOf)}")
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat((HISTORY_SLOTS - s.history.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+                s.history.takeLast(HISTORY_SLOTS).forEachIndexed { i, d -> HistoryCell(d, i, Modifier.weight(1f)) }
+            }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("Data as of", s.data.latestSealedDate?.let { RupeeFormat.date(it) } ?: "Not known")
-            Stat("Expected", RupeeFormat.date(s.data.expectedAsOf))
-            Stat("Data", JobFormat.dataStatus(s.data))
-        }
-    }
-}
-
-@Composable
-private fun HistoryCard(days: List<JobDay>) {
-    val type = StockBotTheme.type
-    PaperCard {
-        Text("Last 10 days", style = type.label)
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat((HISTORY_SLOTS - days.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
-            days.takeLast(HISTORY_SLOTS).forEach { d -> HistoryChip(d, Modifier.weight(1f)) }
-        }
-    }
-}
-
-@Composable
-private fun HistoryChip(d: JobDay, modifier: Modifier) {
-    val t = StockBotTheme.tokens
-    val type = StockBotTheme.type
-    val color = stateColor(d.state, t)
-    Column(
-        modifier.semantics { contentDescription = "${JobFormat.weekday(d.date)} ${JobFormat.dayOfMonth(d.date)}: ${JobFormat.description(d.state)}" },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(JobFormat.weekday(d.date).take(3), style = type.label.copy(fontSize = 10.sp))
-        Box(
-            Modifier
-                .padding(vertical = 3.dp)
-                .size(30.dp)
-                .clip(RoundedCornerShape(if (t.isDark) 4.dp else 8.dp))
-                .background(color.copy(alpha = 0.14f))
-                .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(if (t.isDark) 4.dp else 8.dp)),
-            contentAlignment = Alignment.Center,
-        ) { StateIcon(d.state, color, 16.dp) }
-        Text(JobFormat.dayOfMonth(d.date), style = type.numberSmall)
-    }
-}
-
-@Composable
-private fun AttemptsCard(s: JobStatus) {
-    val type = StockBotTheme.type
-    val rows = JobFormat.todayAttempts(s)
-    PaperCard {
-        Text("Today's attempts", style = type.label)
-        if (rows.isEmpty()) {
-            Text("No attempts yet today.", style = type.body.copy(color = StockBotTheme.tokens.muted), modifier = Modifier.padding(top = 6.dp))
-        } else {
-            rows.forEach { a ->
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(JobFormat.time(a.at), style = type.numberStrong, modifier = Modifier.width(64.dp))
-                    Text("exit ${a.exitCode}", style = type.numberSmall, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
-                    Text(a.decision.label, style = type.bodyStrong)
+        SbCard(Modifier.enter(stagger)) {
+            val rows = JobFormat.todayAttempts(s)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Today's attempts", style = StockBotType.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.muted)
+                Chip(JobFormat.serviceLine(s.service))
+            }
+            if (rows.isEmpty()) {
+                Text("No attempts yet today.", style = StockBotType.Small.copy(fontSize = 12.5.sp), color = c.muted, modifier = Modifier.padding(top = 8.dp))
+            } else {
+                rows.forEach { a ->
+                    Column(Modifier.padding(top = 10.dp)) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                        Spacer(Modifier.size(11.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(JobFormat.time(a.at), style = StockBotType.Number.copy(fontSize = 13.5.sp), color = c.text)
+                            Text("exit ${a.exitCode}", style = StockBotType.Number.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium), color = c.text, modifier = Modifier.weight(1f))
+                            Text(a.decision.label, style = StockBotType.Button.copy(fontSize = 13.5.sp), color = c.text)
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** A small icon per state, drawn by hand (no icon library): check, play, circular arrow, ring with a slash, triangle, clock, pause. */
+/** The big round state badge with a slow pulse ring. */
 @Composable
-fun StateIcon(state: JobState, color: Color, size: Dp) {
-    Canvas(Modifier.size(size)) { drawState(state, color) }
+private fun StateDisc(state: JobState, color: Color) {
+    val reduced = LocalReducedMotion.current
+    val p = if (reduced) 0f else rememberInfiniteTransition(label = "pu").animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "pu").value
+    Box(
+        Modifier
+            .size(66.dp)
+            .drawBehind {
+                val r = size.minDimension / 2f
+                drawCircle(color.copy(alpha = 0.7f * (1f - p)), radius = r * (0.8f + 1.4f * p), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            }
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.1f))
+            .border(2.dp, color, CircleShape)
+            .semantics { contentDescription = JobFormat.description(state) },
+        contentAlignment = Alignment.Center,
+    ) { Icon(stateIcon(state), color, 30.dp) }
 }
 
-private fun DrawScope.drawState(state: JobState, color: Color) {
-    val w = size.width
-    val h = size.height
-    val sw = (w * 0.11f).coerceAtLeast(1.6f)
-    val line = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    val c = Offset(w / 2, h / 2)
-    val r = w * 0.40f
-    when (state) {
-        JobState.DONE -> drawPath(
-            Path().apply { moveTo(w * 0.20f, h * 0.54f); lineTo(w * 0.42f, h * 0.74f); lineTo(w * 0.80f, h * 0.28f) },
-            color, style = line,
-        )
-        JobState.RUNNING -> drawPath(
-            Path().apply { moveTo(w * 0.30f, h * 0.20f); lineTo(w * 0.30f, h * 0.80f); lineTo(w * 0.80f, h * 0.50f); close() },
-            color, style = Fill,
-        )
-        JobState.RETRYING -> {
-            val start = 40f
-            val sweep = 280f
-            drawArc(color, start, sweep, false, topLeft = Offset(c.x - r, c.y - r), size = Size(2 * r, 2 * r), style = line)
-            val end = Math.toRadians((start + sweep).toDouble())
-            val tip = Offset(c.x + r * cos(end).toFloat(), c.y + r * sin(end).toFloat())
-            val tx = (-sin(end)).toFloat()
-            val ty = cos(end).toFloat()
-            val len = w * 0.22f
-            drawLine(color, tip, Offset(tip.x - len * tx + len * 0.6f * (-ty), tip.y - len * ty + len * 0.6f * tx), strokeWidth = sw, cap = StrokeCap.Round)
-            drawLine(color, tip, Offset(tip.x - len * tx - len * 0.6f * (-ty), tip.y - len * ty - len * 0.6f * tx), strokeWidth = sw, cap = StrokeCap.Round)
-        }
-        JobState.NO_FILE -> {
-            drawCircle(color, r, c, style = line)
-            drawLine(color, Offset(c.x - r * 0.7f, c.y + r * 0.7f), Offset(c.x + r * 0.7f, c.y - r * 0.7f), strokeWidth = sw, cap = StrokeCap.Round)
-        }
-        JobState.ALERT -> {
-            drawPath(Path().apply { moveTo(w * 0.5f, h * 0.12f); lineTo(w * 0.92f, h * 0.84f); lineTo(w * 0.08f, h * 0.84f); close() }, color, style = line)
-            drawLine(color, Offset(w * 0.5f, h * 0.38f), Offset(w * 0.5f, h * 0.60f), strokeWidth = sw, cap = StrokeCap.Round)
-            drawCircle(color, sw * 0.7f, Offset(w * 0.5f, h * 0.73f))
-        }
-        JobState.WAITING -> {
-            drawCircle(color, r, c, style = line)
-            drawLine(color, c, Offset(c.x, c.y - r * 0.6f), strokeWidth = sw, cap = StrokeCap.Round)
-            drawLine(color, c, Offset(c.x + r * 0.45f, c.y + r * 0.2f), strokeWidth = sw, cap = StrokeCap.Round)
-        }
-        JobState.WEEKEND -> {
-            drawCircle(color, r, c, style = line)
-            drawLine(color, Offset(c.x - r * 0.28f, c.y - r * 0.4f), Offset(c.x - r * 0.28f, c.y + r * 0.4f), strokeWidth = sw, cap = StrokeCap.Round)
-            drawLine(color, Offset(c.x + r * 0.28f, c.y - r * 0.4f), Offset(c.x + r * 0.28f, c.y + r * 0.4f), strokeWidth = sw, cap = StrokeCap.Round)
-        }
+@Composable
+private fun HistoryCell(d: JobDay, i: Int, modifier: Modifier) {
+    val c = StockBotTheme.colors
+    val color = stateColor(d.state, c)
+    val reduced = LocalReducedMotion.current
+    val pop = remember { Animatable(if (reduced) 1f else 0.4f) }
+    LaunchedEffect(Unit) { if (!reduced) { kotlinx.coroutines.delay(i * 60L); pop.animateTo(1f, tween(500, easing = StockBotMotion.Spring)) } }
+    Column(
+        modifier
+            .graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) }
+            .clip(RoundedCornerShape(18.dp))
+            .background(mix(color, 0.15f, Color.Transparent))
+            .padding(vertical = 8.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "${JobFormat.weekday(d.date)} ${JobFormat.dayOfMonth(d.date)}: ${JobFormat.description(d.state)}" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(stateIcon(d.state), color, 13.dp)
+        Text(JobFormat.weekday(d.date).take(1), style = StockBotType.Small.copy(fontSize = 9.5.sp), color = c.muted)
+        Text(JobFormat.dayOfMonth(d.date), style = StockBotType.NumberBold.copy(fontSize = 12.sp), color = c.text)
     }
 }

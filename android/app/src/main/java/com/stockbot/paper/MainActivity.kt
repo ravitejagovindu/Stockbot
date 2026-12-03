@@ -12,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -36,6 +37,7 @@ import com.stockbot.paper.theme.ThemeModeStore
 import com.stockbot.paper.theme.resolveDark
 import com.stockbot.paper.ui.AppRoot
 import com.stockbot.paper.ui.PaperViewModel
+import com.stockbot.paper.ui.SwipePreferenceStore
 import com.stockbot.paper.ui.Tab
 import com.stockbot.paper.ui.TabRequest
 
@@ -74,7 +76,8 @@ class MainActivity : ComponentActivity() {
                 activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            StockBotTheme(mode) { AppRoot(vm, tabRequest) }
+            val swipePrefs = remember { SwipePreferenceStore(applicationContext.settingsDataStore) }
+            StockBotTheme(mode) { AppRoot(vm, tabRequest, swipePrefs) }
         }
     }
 

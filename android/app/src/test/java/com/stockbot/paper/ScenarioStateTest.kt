@@ -11,7 +11,8 @@ import com.stockbot.paper.data.Scenario
 import com.stockbot.paper.data.Side
 import com.stockbot.paper.data.TodayState
 import com.stockbot.paper.data.TradesState
-import com.stockbot.paper.theme.Palette
+import com.stockbot.paper.theme.SunsetDark
+import com.stockbot.paper.theme.SunsetLight
 import com.stockbot.paper.ui.ScreenLoader
 import com.stockbot.paper.ui.ScreenState
 import com.stockbot.paper.ui.drawdownColor
@@ -104,14 +105,14 @@ class ScenarioStateTest {
         assertEquals(35.0, a.marks.drawdownReviewPct, 0.0)
         val fraction = drawdownFraction(a.summary.drawdownNowPct, a.marks.drawdownReviewPct)
         assertEquals(0.886f, fraction, 0.001f)
-        assertEquals(Palette.Light.warning, drawdownColor(fraction, Palette.Light))
-        assertEquals(Palette.Dark.warning, drawdownColor(fraction, Palette.Dark))
+        assertEquals(SunsetLight.warn, drawdownColor(fraction, SunsetLight))
+        assertEquals(SunsetDark.warn, drawdownColor(fraction, SunsetDark))
     }
 
     @Test fun drawdownBarColoursByShareOfTheMark() {
-        assertEquals(Palette.Light.accent, drawdownColor(drawdownFraction(10.0, 35.0), Palette.Light))
-        assertEquals(Palette.Light.warning, drawdownColor(drawdownFraction(30.0, 35.0), Palette.Light))
-        assertEquals(Palette.Light.loss, drawdownColor(drawdownFraction(36.0, 35.0), Palette.Light))
+        assertEquals(SunsetLight.accent, drawdownColor(drawdownFraction(10.0, 35.0), SunsetLight))
+        assertEquals(SunsetLight.warn, drawdownColor(drawdownFraction(30.0, 35.0), SunsetLight))
+        assertEquals(SunsetLight.loss, drawdownColor(drawdownFraction(36.0, 35.0), SunsetLight))
     }
 
     @Test fun staleScenarioIsBehindOnEveryScreenAndOthersAreNot() = runBlocking {

@@ -1,7 +1,7 @@
 <resources>
-    <!-- Same values as the dark theme in Theme.kt. -->
+    <!-- Sunset Gold dark background (Color.kt). -->
     <style name="Theme.StockBot" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0E1116</item>
+        <item name="android:windowBackground">#140A12</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
