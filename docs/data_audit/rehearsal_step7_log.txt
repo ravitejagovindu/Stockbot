@@ -1,0 +1,35 @@
+COPIED
+rows to load by stored type: {'BONUS': 463, 'DEMERGER': 108, 'DIVIDEND': 20912, 'MERGER': 91, 'OTHER': 630, 'RIGHTS': 341, 'SPLIT': 451} | total 22996 | price-moving 914
+merged OTHER keys: 20 | dropped non-OTHER duplicates: 1 | held out: 1 | events with no lake row before the ex-date: 3820
+{'DEMERGER': 6, 'DIVIDEND': 3524, 'MERGER': 35, 'OTHER': 217, 'RIGHTS': 38}
+LOADED: {'before': 0, 'inserted': 22996, 'after': 22996, 'by_type': {'BONUS': 463, 'DEMERGER': 108, 'DIVIDEND': 20912, 'MERGER': 91, 'OTHER': 630, 'RIGHTS': 341, 'SPLIT': 451}}
+--- append the held event
+rows to load by stored type: {'SPLIT': 1} | total 1 | price-moving 1
+merged OTHER keys: 20 | dropped non-OTHER duplicates: 1 | held out: 0 | events with no lake row before the ex-date: 3820
+{'DEMERGER': 6, 'DIVIDEND': 3524, 'MERGER': 35, 'OTHER': 217, 'RIGHTS': 38}
+LOADED: {'before': 22996, 'inserted': 1, 'after': 22997, 'by_type': {'SPLIT': 1}}
+--- engine scan
+# Engine-path scan (rehearsal)
+
+Database: `C:/Users/ravit/AppData/Local/Temp/claude/02ca8bb3de4e43f2/12d280e4-1f6d-4861-bf0d-b2bd814228e2/scratchpad/rehearsal2/r.db`.  Adjusted with `engine_core.adjustments.get_adjusted_series` from `corporate_actions_log` rows keyed by lake symbol.
+
+Names scanned: 1607.
+
+```
+large moves before adjustment : 764
+large moves after adjustment  : 267
+  removed by adjusting        : 499
+  created by adjusting        : 2
+```
+
+Remaining by category:
+
+```
+category
+after_gap_in_EQ_series     209
+near_unadjusted_event       40
+residual_no_explanation     18
+```
+
+Equivalence with `build_candidate_dicts` (the candidate path itself): 120 (symbol, eval_date) samples, 0 mismatches.
+
